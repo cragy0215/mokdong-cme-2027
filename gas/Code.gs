@@ -85,6 +85,8 @@ function doPost(e) {
     var sheet = ss.getSheetByName(CONFIG.SHEET_NAME);
     if (!sheet) throw new Error('sheet not found: ' + CONFIG.SHEET_NAME);
     sheet.insertRowsAfter(1, 1);      // 항상 2행(최신순 맨 위)에 삽입
+    sheet.getRange(2, 3).setNumberFormat('@');   // 의사면허번호: 앞자리 0 유지(문자열 저장)
+    sheet.getRange(2, 9).setNumberFormat('@');   // 연락처: 숫자 자동변환 방지(문자열 저장)
     sheet.getRange(2, 1, 1, row.length).setValues([row]);
 
     if (CONFIG.SEND_EMAIL && CONFIG.NOTIFY_TO) {

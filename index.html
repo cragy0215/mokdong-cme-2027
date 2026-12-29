@@ -196,7 +196,7 @@
   .depositor-wrap label{display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--ink)}
   .depositor-wrap label small{font-weight:500;color:var(--muted);font-size:12px}
   .fee-box .exempt-note{margin:6px 0 0;font-size:13px;color:var(--green-700);font-weight:600;display:none}
-  .fee-box:not(.payable) .exempt-note{display:block}
+  .fee-box.exempt .exempt-note{display:block}
   .fee-box .exempt-note small{display:block;font-weight:500;color:var(--muted);font-size:12.5px;margin-top:3px}
 
   /* consent */
@@ -525,7 +525,7 @@
   'use strict';
 
   /* ── 설정 ───────────────────────────────────────────── */
-  var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/__DEPLOY_ID__/exec';
+  var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxG8grV0UIBSAl6wPIzJsFb4WBg8JYQr0DjK5tQQm4AJYXup8tpvPiBgfAXmbrFiyu4/exec';
   var DEADLINE_MS = Date.parse('2027-01-14T00:00:00+09:00');   // 사전등록 마감: 2027-01-13 24:00 KST
   var FEE_SPECIALIST = 50000;
   var BANK_NUMBER = '010-2312-2044';
@@ -579,21 +579,31 @@
     var cat = getCategory();
     var partner = getPartner();
     var payable = isPayable();
-
-    $('feeLabel').textContent = payable ? '사전등록비' : (cat ? '등록비' : '선택 후 등록비가 표시됩니다');
     var amt = $('feeAmount');
+
     if (payable) {
+      $('feeLabel').textContent = '사전등록비';
       amt.textContent = '50,000원';
       amt.classList.remove('zero');
+      feeBox.classList.remove('exempt');
       feeBox.classList.add('payable');
+    } else if (cat === '전문의' && partner !== '예') {
+      // 전문의인데 협력병원 여부를 아직 고르지 않은 경우
+      $('feeLabel').textContent = '협력병원 여부를 선택하면 등록비가 표시됩니다';
+      amt.textContent = '—';
+      amt.classList.add('zero');
+      feeBox.classList.remove('payable', 'exempt');
     } else if (cat) {
+      $('feeLabel').textContent = '등록비';
       amt.textContent = '면제';
       amt.classList.add('zero');
       feeBox.classList.remove('payable');
+      feeBox.classList.add('exempt');
     } else {
+      $('feeLabel').textContent = '선택 후 등록비가 표시됩니다';
       amt.textContent = '—';
       amt.classList.add('zero');
-      feeBox.classList.remove('payable');
+      feeBox.classList.remove('payable', 'exempt');
     }
     updateLicenseUI();
   }

@@ -3,7 +3,7 @@
  * Google Apps Script Web App (doGet = health check, doPost = 사전등록 접수)
  */
 
-// ── 설정 ─────────────────────────────────────────────
+// ── 설정 ──────────────────────────────────────────────
 var CONFIG = {
   SPREADSHEET_ID: '1G6lFD8qr7rgR6F56ApdKk0My1RIRAA4Y_BU8CNjvPag',
   SHEET_NAME: '사전등록',

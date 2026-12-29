@@ -11,10 +11,11 @@ var CONFIG = {
   FEE_SPECIALIST: 50000,   // 전문의 사전등록비
   FEE_ONSITE: 60000,       // 현장등록비 (안내용)
   EVENT_NAME: '2027년 제3회 이대목동병원 정형외과 개원의 연수강좌',
-  // 이메일 자동 발송은 사용하지 않습니다. 필요할 때 병원 메일로 켤 수 있도록 설정만 남겨 둡니다.
-  SEND_EMAIL: false,
+  // 새 사전등록이 접수되면 병원 메일로 알림 (메일 발송이 실패해도 시트 기록은 성공 처리)
+  SEND_EMAIL: true,
   NOTIFY_TO: 'mokdong.eumc.os@gmail.com',
-  SENDER_NAME: '이대목동병원 정형외과 연수강좌'
+  SENDER_NAME: '이대목동병원 정형외과 연수강좌',
+  SHEET_URL: 'https://docs.google.com/spreadsheets/d/1G6lFD8qr7rgR6F56ApdKk0My1RIRAA4Y_BU8CNjvPag/edit'
 };
 
 var CATEGORIES = ['전문의', '전공의', '군의관', '간호사'];
@@ -90,8 +91,25 @@ function doPost(e) {
     sheet.getRange(2, 1, 1, row.length).setValues([row]);
 
     if (CONFIG.SEND_EMAIL && CONFIG.NOTIFY_TO) {
-      // 필요 시 병원 메일로 켜는 알림 (현재는 꺼 둠)
-      // MailApp.sendEmail(CONFIG.NOTIFY_TO, '[' + CONFIG.EVENT_NAME + '] 새 사전등록 - ' + name, JSON.stringify(row));
+      try {
+        sendRegistrationNotice_({
+          submittedAt: row[0],
+          name: name,
+          license: license,
+          affiliation: affiliation,
+          category: category,
+          partner: partner,
+          fee: fee,
+          depositor: depositor,
+          phone: phone,
+          email: email,
+          request: request,
+          payStatus: payStatus
+        });
+      } catch (mailErr) {
+        // 메일 발송 실패가 나더라도 시트 기록·접수 응답은 절대 실패하지 않게 함
+        console.error('registration notice email failed: ' + mailErr);
+      }
     }
 
     return jsonOut_({
@@ -128,4 +146,38 @@ function clean_(value, maxLen, allowNewline) {
 
 function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// 새 사전등록 알림 메일 (실패해도 doPost 결과에 영향 없음 — 호출부의 try/catch에서 처리)
+function sendRegistrationNotice_(r) {
+  var isFee = r.fee > 0;
+  var feeText = isFee ? String(r.fee).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원' : '면제';
+  var feeLabel = isFee ? feeText + ' ' + r.payStatus : '면제';
+  var subject = '[개원의 연수강좌 사전등록] ' + r.name + ' (' + r.category + ' · ' + feeLabel + ')';
+
+  var lines = [
+    '새 사전등록이 접수되었습니다.',
+    '',
+    '제출시각: ' + r.submittedAt,
+    '성명: ' + r.name,
+    '구분: ' + r.category,
+    '의사면허번호: ' + (r.license || '(없음)'),
+    '소속: ' + r.affiliation,
+    '협력병원 여부: ' + r.partner,
+    '등록비: ' + feeText
+  ];
+  if (r.depositor) lines.push('입금자명: ' + r.depositor);
+  lines.push('연락처: ' + r.phone);
+  if (r.email) lines.push('이메일: ' + r.email);
+  if (r.request) lines.push('요청사항: ' + r.request);
+  lines.push('입금확인 상태: ' + r.payStatus);
+  lines.push('');
+  lines.push('구글 시트 바로가기: ' + CONFIG.SHEET_URL);
+
+  MailApp.sendEmail({
+    to: CONFIG.NOTIFY_TO,
+    subject: subject,
+    body: lines.join('\n'),
+    name: CONFIG.SENDER_NAME
+  });
 }
